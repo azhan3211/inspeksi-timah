@@ -1,0 +1,40 @@
+# Flutter/Dart/Pub related
+.dart_tool/
+.packages
+.pub-cache/
+.flutter-plugins
+.flutter-plugins-dependencies
+.melos_tool/
+.melos_workspace.yaml
+pubspec.lock
+
+# Build outputs
+build/
+ios/Flutter/Flutter.framework
+ios/Flutter/Flutter.podspec
+ios/Flutter/Generated.xcconfig
+android/.gradle/
+android/app/build/
+windows/runner/Debug/
+windows/runner/Release/
+macos/Build/
+macos/Flutter/ephemeral/
+linux/flutter/ephemeral/
+linux/build/
+web/.dart_tool/
+web/build/
+
+# IDEs & tools
+.idea/
+.vscode/
+*.iml
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Misc
+*.log
+*.tmp
+*.swp
+*.lock
