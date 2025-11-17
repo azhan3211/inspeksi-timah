@@ -30,6 +30,7 @@ class _InspectorTaskDetailPageState extends State<InspectorTaskDetailPage> {
   String _currentLocation = 'Mengambil lokasi...';
   String _currentTime = '';
   int? _androidSdkInt;
+  bool _isSaving = false;
 
   final _statusList = const [
     _StatusOption('Aman', AppColors.safeGreen),
@@ -100,6 +101,16 @@ class _InspectorTaskDetailPageState extends State<InspectorTaskDetailPage> {
 
   void _removeImage(int index) {
     setState(() => _images.removeAt(index));
+  }
+
+  Future<void> _handleSave() async {
+    setState(() => _isSaving = true);
+    await Future.delayed(const Duration(seconds: 1));
+    if (!mounted) return;
+    setState(() => _isSaving = false);
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Temuan berhasil disimpan.')),
+    );
   }
 
   String _formatNow(DateTime now) {
@@ -186,9 +197,15 @@ class _InspectorTaskDetailPageState extends State<InspectorTaskDetailPage> {
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
           child: FilledButton.icon(
-            onPressed: () {},
-            icon: const Icon(Icons.save_rounded),
-            label: const Text('Simpan Temuan'),
+            onPressed: _isSaving ? null : _handleSave,
+            icon: _isSaving
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.save_rounded),
+            label: Text(_isSaving ? 'Menyimpan...' : 'Simpan Temuan'),
           ),
         ),
       ),

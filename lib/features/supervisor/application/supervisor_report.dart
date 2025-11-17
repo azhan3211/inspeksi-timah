@@ -178,4 +178,71 @@ class SupervisorReportController extends ChangeNotifier {
         .toList();
     notifyListeners();
   }
+
+  void updateAction({
+    required SupervisorReport target,
+    required SupervisorActionItem previous,
+    required SupervisorActionItem updated,
+  }) {
+    _reports = _reports
+        .map(
+          (report) => report == target
+              ? SupervisorReport(
+                  report: report.report,
+                  status: report.status,
+                  pendingActions: report.pendingActions
+                      .map((action) => action == previous ? updated : action)
+                      .toList(),
+                  completedActions: report.completedActions
+                      .map((action) => action == previous ? updated : action)
+                      .toList(),
+                  comments: report.comments,
+                )
+              : report,
+        )
+        .toList();
+    notifyListeners();
+  }
+
+  void removeAction({
+    required SupervisorReport target,
+    required SupervisorActionItem action,
+  }) {
+    _reports = _reports
+        .map(
+          (report) => report == target
+              ? SupervisorReport(
+                  report: report.report,
+                  status: report.status,
+                  pendingActions:
+                      report.pendingActions.where((item) => item != action).toList(),
+                  completedActions:
+                      report.completedActions.where((item) => item != action).toList(),
+                  comments: report.comments,
+                )
+              : report,
+        )
+        .toList();
+    notifyListeners();
+  }
+
+  void replacePendingActions({
+    required SupervisorReport target,
+    required List<SupervisorActionItem> pending,
+  }) {
+    _reports = _reports
+        .map(
+          (report) => report == target
+              ? SupervisorReport(
+                  report: report.report,
+                  status: report.status,
+                  pendingActions: pending,
+                  completedActions: report.completedActions,
+                  comments: report.comments,
+                )
+              : report,
+        )
+        .toList();
+    notifyListeners();
+  }
 }

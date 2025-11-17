@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../inspector/presentation/pages/inspector_report_detail_page.dart';
 import '../../application/supervisor_report.dart';
+import '../../../auth/presentation/pages/login_page.dart';
 import 'supervisor_report_detail_page.dart';
 
 class SupervisorHomePage extends StatefulWidget {
@@ -453,8 +454,48 @@ class _SupervisorProfile extends StatelessWidget {
             ],
           ),
         ),
+        const SizedBox(height: 20),
+        SizedBox(
+          height: 48,
+          child: OutlinedButton.icon(
+            onPressed: () => _handleLogout(context),
+            icon: const Icon(Icons.logout_rounded, color: AppColors.dangerRed),
+            label: const Text(
+              'Keluar',
+              style: TextStyle(color: AppColors.dangerRed),
+            ),
+          ),
+        ),
       ],
     );
+  }
+
+  void _handleLogout(BuildContext context) async {
+    final navigator = Navigator.of(context);
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Keluar dari akun?'),
+        content: const Text('Pastikan semua perubahan telah disimpan sebelum keluar.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: AppColors.dangerRed),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Keluar'),
+          ),
+        ],
+      ),
+    );
+    if (confirm == true) {
+      navigator.pushAndRemoveUntil(
+        MaterialPageRoute(builder: (_) => const LoginPage()),
+        (_) => false,
+      );
+    }
   }
 }
 
