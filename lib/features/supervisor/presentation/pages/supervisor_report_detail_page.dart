@@ -91,7 +91,10 @@ class _SupervisorReportDetailPageState extends State<SupervisorReportDetailPage>
     final action = await showModalBottomSheet<SupervisorActionItem>(
       context: context,
       isScrollControlled: true,
-      builder: (context) => _CreateActionSheet(parent: current),
+      builder: (context) => _CreateActionSheet(
+        parent: current,
+        assignees: widget.controller.assignees,
+      ),
     );
     if (action != null && mounted) {
       widget.controller.addAction(current, action);
@@ -851,9 +854,10 @@ class _ActionStatusPill extends StatelessWidget {
 }
 
 class _CreateActionSheet extends StatefulWidget {
-  const _CreateActionSheet({required this.parent});
+  const _CreateActionSheet({required this.parent, required this.assignees});
 
   final SupervisorReport parent;
+  final List<String> assignees;
 
   @override
   State<_CreateActionSheet> createState() => _CreateActionSheetState();
@@ -862,23 +866,22 @@ class _CreateActionSheet extends StatefulWidget {
 class _CreateActionSheetState extends State<_CreateActionSheet> {
   late final TextEditingController _titleController;
   late final TextEditingController _descriptionController;
-  late final TextEditingController _assigneeController;
   ActionPriority _priority = ActionPriority.high;
   DateTime _dueDate = DateTime.now().add(const Duration(days: 2));
+  String? _selectedAssignee;
 
   @override
   void initState() {
     super.initState();
     _titleController = TextEditingController();
     _descriptionController = TextEditingController();
-    _assigneeController = TextEditingController();
+    _selectedAssignee = widget.assignees.isNotEmpty ? widget.assignees.first : null;
   }
 
   @override
   void dispose() {
     _titleController.dispose();
     _descriptionController.dispose();
-    _assigneeController.dispose();
     super.dispose();
   }
 
@@ -897,7 +900,7 @@ class _CreateActionSheetState extends State<_CreateActionSheet> {
   void _submit() {
     final title = _titleController.text.trim();
     final desc = _descriptionController.text.trim();
-    final assignee = _assigneeController.text.trim();
+    final assignee = _selectedAssignee ?? (widget.assignees.isNotEmpty ? widget.assignees.first : '');
     if (title.isEmpty || desc.isEmpty || assignee.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Lengkapi semua field action item.')),
@@ -965,9 +968,18 @@ class _CreateActionSheetState extends State<_CreateActionSheet> {
               decoration: const InputDecoration(labelText: 'Deskripsi'),
             ),
             const SizedBox(height: 12),
-            TextField(
-              controller: _assigneeController,
+            DropdownButtonFormField<String>(
               decoration: const InputDecoration(labelText: 'Ditugaskan ke'),
+              value: _selectedAssignee,
+              items: widget.assignees
+                  .map(
+                    (assignee) => DropdownMenuItem(
+                      value: assignee,
+                      child: Text(assignee),
+                    ),
+                  )
+                  .toList(),
+              onChanged: (value) => setState(() => _selectedAssignee = value),
             ),
             const SizedBox(height: 12),
             DropdownButtonFormField<ActionPriority>(

@@ -72,27 +72,31 @@ class _SupervisorActionDetailPageState extends State<SupervisorActionDetailPage>
   Future<void> _reassign() async {
     final action = _currentAction;
     if (action == null) return;
-    final controller = TextEditingController(text: action.assignee);
-    final assignee = await showDialog<String>(
+    final candidates = widget.controller.assignees;
+    final selected = await showModalBottomSheet<String>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Reassign Action Item'),
-        content: TextField(
-          controller: controller,
-          decoration: const InputDecoration(labelText: 'Ditugaskan ke'),
+      builder: (context) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Text('Pilih penanggung jawab', style: Theme.of(context).textTheme.titleMedium),
+            ),
+            ...candidates.map(
+              (candidate) => ListTile(
+                title: Text(candidate),
+                trailing:
+                    candidate == action.assignee ? const Icon(Icons.check, color: AppColors.primaryBlue) : null,
+                onTap: () => Navigator.of(context).pop(candidate),
+              ),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Batal')),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(controller.text.trim()),
-            style: FilledButton.styleFrom(padding: _actionButtonPadding),
-            child: const Text('Simpan'),
-          ),
-        ],
       ),
     );
-    if (assignee != null && assignee.isNotEmpty) {
-      _updateAction(action.copyWith(assignee: assignee));
+    if (selected != null && selected.isNotEmpty && selected != action.assignee) {
+      _updateAction(action.copyWith(assignee: selected));
     }
   }
 

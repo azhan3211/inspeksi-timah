@@ -159,32 +159,32 @@ class SupervisorReport {
 
 final demoSupervisorReports = [
   SupervisorReport(
-    report: demoInspectorReports[1],
-    dailyStatus: 'At-Risk',
+    report: demoInspectorReports[0],
+    dailyStatus: 'Dangerous',
     globalStatus: GlobalCheckpointStatus.underInvestigation,
     actionItems: [
       SupervisorActionItem(
-        id: 'WO-3201',
-        title: 'Pasang pompa sementara',
-        description: 'Pompa mobile untuk mengeringkan genangan sisi timur.',
-        assignee: 'Tim Mekanik',
-        dueDate: DateTime.now().add(const Duration(days: 2)),
+        id: 'WO-4101',
+        title: 'Stabilkan lereng dengan shotcrete sementara',
+        description: 'Tim geoteknik memasang shotcrete sepanjang 10m untuk menahan longsor.',
+        assignee: 'Tim Geoteknik',
+        dueDate: DateTime.now().add(const Duration(days: 1)),
         priority: ActionPriority.critical,
         status: ActionStatus.inProgress,
         updates: [
           SupervisorActionUpdate(
-            author: 'Koordinator Tim Mekanik',
-            note: 'Pompa tiba di lokasi, pemasangan dimulai.',
-            createdAt: DateTime.now().subtract(const Duration(hours: 5)),
+            author: 'Supervisor Lapangan',
+            note: 'Peralatan sudah di mobilisasi. Shotcrete dimulai pukul 10.00.',
+            createdAt: DateTime.now().subtract(const Duration(hours: 2)),
           ),
         ],
       ),
       SupervisorActionItem(
-        id: 'WO-3202',
-        title: 'Evaluasi drainase',
-        description: 'Survey jalur drainase untuk desain permanen.',
-        assignee: 'Tim Geoteknik',
-        dueDate: DateTime.now().add(const Duration(days: 4)),
+        id: 'WO-4102',
+        title: 'Pasang sensor getaran tambahan',
+        description: 'Tambahkan dua sensor tilt untuk monitoring realtime.',
+        assignee: 'Tim Instrumentasi',
+        dueDate: DateTime.now().add(const Duration(days: 2)),
         priority: ActionPriority.high,
         status: ActionStatus.open,
         updates: const [],
@@ -192,40 +192,76 @@ final demoSupervisorReports = [
     ],
     comments: [
       SupervisorComment(
-        author: 'Supervisor Rudi',
-        note: 'Status disesuaikan menjadi At-Risk, pending pompa.',
-        createdAt: DateTime.now().subtract(const Duration(hours: 3)),
+        author: 'Supervisor Dina',
+        note: 'Prioritas tinggi, update progres tiap 6 jam.',
+        createdAt: DateTime.now().subtract(const Duration(hours: 1)),
       ),
     ],
   ),
   SupervisorReport(
+    report: demoInspectorReports[1],
+    dailyStatus: 'At-Risk',
+    globalStatus: GlobalCheckpointStatus.underInvestigation,
+    actionItems: [
+      SupervisorActionItem(
+        id: 'WO-4090',
+        title: 'Aktifkan pompa portabel di sisi barat',
+        description: 'Tarik selang tambahan dan buang air ke kolam retensi.',
+        assignee: 'Tim Mekanik',
+        dueDate: DateTime.now().add(const Duration(days: 1)),
+        priority: ActionPriority.high,
+        status: ActionStatus.inProgress,
+        updates: const [],
+      ),
+    ],
+    comments: const [],
+  ),
+  SupervisorReport(
     report: demoInspectorReports[2],
+    dailyStatus: 'In-Repair',
+    globalStatus: GlobalCheckpointStatus.underRepair,
+    actionItems: [
+      SupervisorActionItem(
+        id: 'WO-4088',
+        title: 'Validasi pekerjaan crane workshop',
+        description: 'Pastikan checklist perbaikan tahap 2 selesai.',
+        assignee: 'Tim Maintenance',
+        dueDate: DateTime.now().add(const Duration(days: 2)),
+        priority: ActionPriority.medium,
+        status: ActionStatus.waitingVerification,
+        updates: [
+          SupervisorActionUpdate(
+            author: 'Tim Maintenance',
+            note: 'Komponen utama diganti. Menunggu pengecekan supervisor.',
+            createdAt: DateTime.now().subtract(const Duration(hours: 4)),
+            photoUrls: const ['https://picsum.photos/seed/workshopaction/400/400'],
+          ),
+        ],
+      ),
+    ],
+    comments: const [],
+  ),
+  SupervisorReport(
+    report: demoInspectorReports[3],
     dailyStatus: 'Dangerous',
     globalStatus: GlobalCheckpointStatus.underRepair,
     actionItems: [
       SupervisorActionItem(
-        id: 'WO-3215',
-        title: 'Pasang barikade permanen',
-        description: 'Pasang pagar dan signage untuk menutup akses dermaga.',
+        id: 'WO-4070',
+        title: 'Pasang barikade permanen dermaga',
+        description: 'Gunakan H-beam dan wire rope untuk menutup akses.',
         assignee: 'Tim Safety',
         dueDate: DateTime.now().add(const Duration(days: 1)),
         priority: ActionPriority.critical,
         status: ActionStatus.waitingVerification,
-        updates: [
-          SupervisorActionUpdate(
-            author: 'Tim Safety',
-            note: 'Barikade selesai dipasang, menunggu verifikasi supervisor.',
-            createdAt: DateTime.now().subtract(const Duration(hours: 2)),
-            photoUrls: const ['https://picsum.photos/seed/action1/400/400'],
-          ),
-        ],
+        updates: const [],
       ),
       SupervisorActionItem(
-        id: 'WO-3218',
-        title: 'Alihkan jalur alat berat',
-        description: 'Re-route pergerakan alat berat menjauh dari dermaga.',
+        id: 'WO-4071',
+        title: 'Pengalihan jalur hauling',
+        description: 'Koordinasikan jadwal dengan operasi agar menjauh dari tepi dermaga.',
         assignee: 'Tim Operasi',
-        dueDate: DateTime.now().add(const Duration(days: 3)),
+        dueDate: DateTime.now().add(const Duration(days: 2)),
         priority: ActionPriority.high,
         status: ActionStatus.inProgress,
         updates: const [],
@@ -233,44 +269,101 @@ final demoSupervisorReports = [
     ],
     comments: [
       SupervisorComment(
-        author: 'Supervisor Dina',
-        note: 'Segera informasikan jadwal pengalihan jalur.',
-        createdAt: DateTime.now().subtract(const Duration(hours: 6)),
+        author: 'Supervisor Rudi',
+        note: 'Butuh foto pembuktian setelah pagar selesai.',
+        createdAt: DateTime.now().subtract(const Duration(hours: 8)),
       ),
     ],
   ),
   SupervisorReport(
-    report: demoInspectorReports[0],
+    report: demoInspectorReports[4],
+    dailyStatus: 'Safe',
+    globalStatus: GlobalCheckpointStatus.normal,
+    actionItems: const [],
+    comments: [
+      SupervisorComment(
+        author: 'Supervisor Budi',
+        note: 'Checkpoint stabil, monitor tiap 12 jam.',
+        createdAt: DateTime.now().subtract(const Duration(days: 1)),
+      ),
+    ],
+  ),
+  SupervisorReport(
+    report: demoInspectorReports[5],
+    dailyStatus: 'At-Risk',
+    globalStatus: GlobalCheckpointStatus.underInvestigation,
+    actionItems: [
+      SupervisorActionItem(
+        id: 'WO-4055',
+        title: 'Pembersihan area licin',
+        description: 'Tim housekeeping dan safety signage permanen.',
+        assignee: 'Tim Housekeeping',
+        dueDate: DateTime.now().add(const Duration(days: 2)),
+        priority: ActionPriority.medium,
+        status: ActionStatus.open,
+        updates: const [],
+      ),
+    ],
+    comments: const [],
+  ),
+  SupervisorReport(
+    report: demoInspectorReports[6],
     dailyStatus: 'Safe',
     globalStatus: GlobalCheckpointStatus.normal,
     actionItems: [
       SupervisorActionItem(
-        id: 'WO-3190',
+        id: 'WO-4040',
         title: 'Review data sensor lereng',
         description: 'Analisa data sensor untuk memastikan kestabilan pasca hujan.',
         assignee: 'Tim Geoteknik',
-        dueDate: DateTime.now().add(const Duration(days: 5)),
+        dueDate: DateTime.now().add(const Duration(days: 3)),
         priority: ActionPriority.medium,
         status: ActionStatus.closed,
         updates: const [],
       ),
     ],
-    comments: [
-      SupervisorComment(
-        author: 'Supervisor Budi',
-        note: 'Status valid. Tetap monitor 1x per shift.',
-        createdAt: DateTime.now().subtract(const Duration(days: 1)),
+    comments: const [],
+  ),
+  SupervisorReport(
+    report: demoInspectorReports[7],
+    dailyStatus: 'In-Repair',
+    globalStatus: GlobalCheckpointStatus.underRepair,
+    actionItems: [
+      SupervisorActionItem(
+        id: 'WO-4025',
+        title: 'Audit pekerjaan decking',
+        description: 'Verifikasi QA pekerjaan decking dermaga.',
+        assignee: 'Tim Perbaikan Dermaga',
+        dueDate: DateTime.now().add(const Duration(days: 4)),
+        priority: ActionPriority.high,
+        status: ActionStatus.inProgress,
+        updates: const [],
       ),
     ],
+    comments: const [],
   ),
+];
+
+const supervisorActionAssignees = [
+  'Tim Geoteknik',
+  'Tim Instrumentasi',
+  'Tim Mekanik',
+  'Tim Maintenance',
+  'Tim Operasi',
+  'Tim Safety',
+  'Tim Housekeeping',
+  'Tim Perbaikan Dermaga',
+  'Supervisor Lapangan',
 ];
 
 class SupervisorReportController extends ChangeNotifier {
   SupervisorReportController() : _reports = List.of(demoSupervisorReports);
 
   List<SupervisorReport> _reports;
+  final List<String> _assignees = List.of(supervisorActionAssignees);
 
   List<SupervisorReport> get reports => List.unmodifiable(_reports);
+  List<String> get assignees => List.unmodifiable(_assignees);
 
   void updateDailyStatus(SupervisorReport target, String newStatus) {
     _reports = _reports
