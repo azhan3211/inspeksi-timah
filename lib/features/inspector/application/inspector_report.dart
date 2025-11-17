@@ -3,6 +3,7 @@ class InspectorReport {
     required this.id,
     required this.title,
     required this.location,
+    required this.inspectorName,
     required this.statusLabel,
     required this.statusColor,
     required this.reportedAt,
@@ -17,6 +18,7 @@ class InspectorReport {
   final String id;
   final String title;
   final String location;
+  final String inspectorName;
   final String statusLabel;
   final int statusColor;
   final DateTime reportedAt;
@@ -36,6 +38,7 @@ final demoInspectorReports = [
     id: 'R-240101',
     title: 'Pit Selatan 7A',
     location: 'Zona Selatan',
+    inspectorName: 'Fikri Saputra',
     statusLabel: 'Safe',
     statusColor: 0xFF2ECC71,
     reportedAt: DateTime.now().subtract(const Duration(days: 1)),
@@ -52,6 +55,7 @@ final demoInspectorReports = [
     id: 'R-240095',
     title: 'Stockpile Barat',
     location: 'Zona Barat',
+    inspectorName: 'Anita Rahman',
     statusLabel: 'At-Risk',
     statusColor: 0xFFF5A623,
     reportedAt: DateTime.now().subtract(const Duration(days: 3)),
@@ -67,6 +71,7 @@ final demoInspectorReports = [
     id: 'R-240082',
     title: 'Pelabuhan Utara',
     location: 'Zona Utara',
+    inspectorName: 'Rangga Irawan',
     statusLabel: 'Dangerous',
     statusColor: 0xFFE74C3C,
     reportedAt: DateTime.now().subtract(const Duration(days: 5)),
@@ -84,6 +89,7 @@ final demoInspectorReports = [
     id: 'R-240078',
     title: 'Plant Pengolahan',
     location: 'Zona Tengah',
+    inspectorName: 'Nadia Utami',
     statusLabel: 'At-Risk',
     statusColor: 0xFFF5A623,
     reportedAt: DateTime.now().subtract(const Duration(days: 8)),
@@ -101,6 +107,7 @@ final demoInspectorReports = [
     id: 'R-240060',
     title: 'Pit Timur 4C',
     location: 'Zona Timur',
+    inspectorName: 'Fajar Gunawan',
     statusLabel: 'Safe',
     statusColor: 0xFF2ECC71,
     reportedAt: DateTime.now().subtract(const Duration(days: 12)),
