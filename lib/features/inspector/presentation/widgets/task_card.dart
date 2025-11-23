@@ -5,9 +5,14 @@ import '../../application/inspector_task.dart';
 import '../pages/inspector_task_detail_page.dart';
 
 class InspectorTaskCard extends StatelessWidget {
-  const InspectorTaskCard({super.key, required this.task});
+  const InspectorTaskCard({
+    super.key,
+    required this.task,
+    this.onReportSubmitted,
+  });
 
   final InspectorTask task;
+  final Future<void> Function()? onReportSubmitted;
 
   @override
   Widget build(BuildContext context) {
@@ -16,12 +21,22 @@ class InspectorTaskCard extends StatelessWidget {
       borderRadius: BorderRadius.circular(22),
       child: InkWell(
         borderRadius: BorderRadius.circular(22),
-        onTap: () {
-          Navigator.of(context).push(
+        onTap: () async {
+          final result = await Navigator.of(context).push<bool>(
             MaterialPageRoute(
               builder: (_) => InspectorTaskDetailPage(task: task),
             ),
           );
+          if (result == true) {
+            if (onReportSubmitted != null) {
+              await onReportSubmitted!();
+            }
+            if (context.mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('Laporan inspeksi tersimpan.')),
+              );
+            }
+          }
         },
         child: Container(
           padding: const EdgeInsets.all(18),
@@ -80,6 +95,42 @@ class InspectorTaskCard extends StatelessWidget {
                           .bodySmall
                           ?.copyWith(color: AppColors.slate),
                     ),
+                    if (task.latestReportDate != null) ...[
+                      const SizedBox(height: 6),
+                      Text(
+                        _latestReportLabel(),
+                        style: Theme.of(context)
+                            .textTheme
+                            .bodySmall
+                            ?.copyWith(color: AppColors.slate),
+                      ),
+                    ],
+                    if (task.latestVerificationLabel != null) ...[
+                      const SizedBox(height: 6),
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.verified_rounded,
+                            size: 16,
+                            color: task.latestVerificationColor == null
+                                ? AppColors.slate
+                                : Color(task.latestVerificationColor!),
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              'Verification: ${task.latestVerificationLabel}',
+                              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                    color: task.latestVerificationColor == null
+                                        ? AppColors.midnightBlue
+                                        : Color(task.latestVerificationColor!),
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                     const SizedBox(height: 12),
                     Row(
                       children: [
@@ -99,7 +150,7 @@ class InspectorTaskCard extends StatelessWidget {
                         ),
                         const Spacer(),
                         Text(
-                          task.isInspected ? 'Sudah diperiksa' : 'Belum diperiksa',
+                          task.isInspected ? 'Reported' : 'Not Reported',
                           style: Theme.of(context).textTheme.bodySmall?.copyWith(
                                 color:
                                     task.isInspected ? AppColors.safeGreen : AppColors.slate,
@@ -116,5 +167,19 @@ class InspectorTaskCard extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  String _latestReportLabel() {
+    final date = task.latestReportDate;
+    if (date == null) return '';
+    final status = task.latestReportStatus ?? '-';
+    return 'Last report ${_formatDate(date)} • Status $status';
+  }
+
+  String _formatDate(DateTime date) {
+    final day = date.day.toString().padLeft(2, '0');
+    final month = date.month.toString().padLeft(2, '0');
+    final year = date.year.toString();
+    return '$day/$month/$year';
   }
 }

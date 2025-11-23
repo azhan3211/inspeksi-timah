@@ -1,5 +1,11 @@
 import 'package:flutter/foundation.dart';
 
+import '../../../core/api/inspeksi_timah_api.dart';
+import '../../../core/api/models/action_task_model.dart';
+import '../../../core/api/models/action_task_update_model.dart';
+import '../../../core/api/models/inspection_report_model.dart';
+import '../../../core/api/models/supervisor_review_model.dart';
+import '../../../core/api/models/user_model.dart';
 import '../../inspector/application/inspector_report.dart';
 
 enum GlobalCheckpointStatus { normal, underInvestigation, underRepair, closed }
@@ -19,13 +25,11 @@ extension GlobalCheckpointStatusLabel on GlobalCheckpointStatus {
   }
 }
 
-enum ActionPriority { critical, high, medium, low }
+enum ActionPriority { high, medium, low }
 
 extension ActionPriorityLabel on ActionPriority {
   String get label {
     switch (this) {
-      case ActionPriority.critical:
-        return 'Critical';
       case ActionPriority.high:
         return 'High';
       case ActionPriority.medium:
@@ -69,6 +73,15 @@ class SupervisorActionUpdate {
   final String note;
   final DateTime createdAt;
   final List<String> photoUrls;
+
+  factory SupervisorActionUpdate.fromModel(ActionTaskUpdateModel model) {
+    return SupervisorActionUpdate(
+      author: model.user?.name ?? 'Action Team',
+      note: model.notes ?? '-',
+      createdAt: model.createdAt ?? DateTime.now(),
+      photoUrls: model.attachmentPath == null ? const [] : [model.attachmentPath!],
+    );
+  }
 }
 
 class SupervisorActionItem {
@@ -112,6 +125,35 @@ class SupervisorActionItem {
       updates: updates ?? this.updates,
     );
   }
+
+  factory SupervisorActionItem.fromModel(ActionTaskModel model) {
+    final parsed = _splitInstructions(model.instructions);
+    final assigneeUser = model.assignedTo;
+    final assignee = () {
+      if (assigneeUser != null && assigneeUser.name.isNotEmpty) {
+        final suffix = assigneeUser.actionTeamType;
+        return suffix == null || suffix.isEmpty
+            ? assigneeUser.name
+            : '${assigneeUser.name} – ${assigneeUser.actionTeamType}';
+      }
+      final assigneeId = model.assignedToId;
+      if (assigneeId != null) {
+        return 'User #$assigneeId';
+      }
+      return 'Unassigned';
+    }();
+
+    return SupervisorActionItem(
+      id: model.id.toString(),
+      title: parsed.$1,
+      description: parsed.$2,
+      assignee: assignee,
+      dueDate: model.dueDate ?? DateTime.now(),
+      priority: _priorityFromString(model.priority),
+      status: _statusFromString(model.status),
+      updates: model.updates.map(SupervisorActionUpdate.fromModel).toList(),
+    );
+  }
 }
 
 class SupervisorComment {
@@ -119,15 +161,27 @@ class SupervisorComment {
     required this.author,
     required this.note,
     required this.createdAt,
+    required this.decision,
   });
 
   final String author;
   final String note;
   final DateTime createdAt;
+  final String decision;
+
+  factory SupervisorComment.fromReview(SupervisorReviewModel review) {
+    return SupervisorComment(
+      author: review.supervisor?.name ?? 'Supervisor',
+      note: review.notes ?? '-',
+      createdAt: review.reviewedAt ?? DateTime.now(),
+      decision: review.decision,
+    );
+  }
 }
 
 class SupervisorReport {
   const SupervisorReport({
+    required this.model,
     required this.report,
     required this.dailyStatus,
     required this.globalStatus,
@@ -135,312 +189,249 @@ class SupervisorReport {
     required this.comments,
   });
 
+  final InspectionReportModel model;
   final InspectorReport report;
   final String dailyStatus;
   final GlobalCheckpointStatus globalStatus;
   final List<SupervisorActionItem> actionItems;
   final List<SupervisorComment> comments;
 
-  SupervisorReport copyWith({
-    String? dailyStatus,
-    GlobalCheckpointStatus? globalStatus,
-    List<SupervisorActionItem>? actionItems,
-    List<SupervisorComment>? comments,
+  factory SupervisorReport.fromModel({
+    required InspectionReportModel model,
+    List<ActionTaskModel> actions = const [],
   }) {
+    final inspectorReport = InspectorReport.fromModel(model);
+    final review = model.supervisorReview;
+    final decision = review?.decision ?? model.verificationDecision;
     return SupervisorReport(
-      report: report,
-      dailyStatus: dailyStatus ?? this.dailyStatus,
-      globalStatus: globalStatus ?? this.globalStatus,
-      actionItems: actionItems ?? this.actionItems,
-      comments: comments ?? this.comments,
+      model: model,
+      report: inspectorReport,
+      dailyStatus: inspectorReport.statusLabel,
+      globalStatus: _globalFromDecision(decision),
+      actionItems: actions.map(SupervisorActionItem.fromModel).toList(),
+      comments: review == null ? const [] : [SupervisorComment.fromReview(review)],
     );
   }
 }
 
-final demoSupervisorReports = [
-  SupervisorReport(
-    report: demoInspectorReports[0],
-    dailyStatus: 'Dangerous',
-    globalStatus: GlobalCheckpointStatus.underInvestigation,
-    actionItems: [
-      SupervisorActionItem(
-        id: 'WO-4101',
-        title: 'Stabilkan lereng dengan shotcrete sementara',
-        description: 'Tim geoteknik memasang shotcrete sepanjang 10m untuk menahan longsor.',
-        assignee: 'Tim Geoteknik',
-        dueDate: DateTime.now().add(const Duration(days: 1)),
-        priority: ActionPriority.critical,
-        status: ActionStatus.inProgress,
-        updates: [
-          SupervisorActionUpdate(
-            author: 'Supervisor Lapangan',
-            note: 'Peralatan sudah di mobilisasi. Shotcrete dimulai pukul 10.00.',
-            createdAt: DateTime.now().subtract(const Duration(hours: 2)),
-          ),
-        ],
-      ),
-      SupervisorActionItem(
-        id: 'WO-4102',
-        title: 'Pasang sensor getaran tambahan',
-        description: 'Tambahkan dua sensor tilt untuk monitoring realtime.',
-        assignee: 'Tim Instrumentasi',
-        dueDate: DateTime.now().add(const Duration(days: 2)),
-        priority: ActionPriority.high,
-        status: ActionStatus.open,
-        updates: const [],
-      ),
-    ],
-    comments: [
-      SupervisorComment(
-        author: 'Supervisor Dina',
-        note: 'Prioritas tinggi, update progres tiap 6 jam.',
-        createdAt: DateTime.now().subtract(const Duration(hours: 1)),
-      ),
-    ],
-  ),
-  SupervisorReport(
-    report: demoInspectorReports[1],
-    dailyStatus: 'At-Risk',
-    globalStatus: GlobalCheckpointStatus.underInvestigation,
-    actionItems: [
-      SupervisorActionItem(
-        id: 'WO-4090',
-        title: 'Aktifkan pompa portabel di sisi barat',
-        description: 'Tarik selang tambahan dan buang air ke kolam retensi.',
-        assignee: 'Tim Mekanik',
-        dueDate: DateTime.now().add(const Duration(days: 1)),
-        priority: ActionPriority.high,
-        status: ActionStatus.inProgress,
-        updates: const [],
-      ),
-    ],
-    comments: const [],
-  ),
-  SupervisorReport(
-    report: demoInspectorReports[2],
-    dailyStatus: 'In-Repair',
-    globalStatus: GlobalCheckpointStatus.underRepair,
-    actionItems: [
-      SupervisorActionItem(
-        id: 'WO-4088',
-        title: 'Validasi pekerjaan crane workshop',
-        description: 'Pastikan checklist perbaikan tahap 2 selesai.',
-        assignee: 'Tim Maintenance',
-        dueDate: DateTime.now().add(const Duration(days: 2)),
-        priority: ActionPriority.medium,
-        status: ActionStatus.waitingVerification,
-        updates: [
-          SupervisorActionUpdate(
-            author: 'Tim Maintenance',
-            note: 'Komponen utama diganti. Menunggu pengecekan supervisor.',
-            createdAt: DateTime.now().subtract(const Duration(hours: 4)),
-            photoUrls: const ['https://picsum.photos/seed/workshopaction/400/400'],
-          ),
-        ],
-      ),
-    ],
-    comments: const [],
-  ),
-  SupervisorReport(
-    report: demoInspectorReports[3],
-    dailyStatus: 'Dangerous',
-    globalStatus: GlobalCheckpointStatus.underRepair,
-    actionItems: [
-      SupervisorActionItem(
-        id: 'WO-4070',
-        title: 'Pasang barikade permanen dermaga',
-        description: 'Gunakan H-beam dan wire rope untuk menutup akses.',
-        assignee: 'Tim Safety',
-        dueDate: DateTime.now().add(const Duration(days: 1)),
-        priority: ActionPriority.critical,
-        status: ActionStatus.waitingVerification,
-        updates: const [],
-      ),
-      SupervisorActionItem(
-        id: 'WO-4071',
-        title: 'Pengalihan jalur hauling',
-        description: 'Koordinasikan jadwal dengan operasi agar menjauh dari tepi dermaga.',
-        assignee: 'Tim Operasi',
-        dueDate: DateTime.now().add(const Duration(days: 2)),
-        priority: ActionPriority.high,
-        status: ActionStatus.inProgress,
-        updates: const [],
-      ),
-    ],
-    comments: [
-      SupervisorComment(
-        author: 'Supervisor Rudi',
-        note: 'Butuh foto pembuktian setelah pagar selesai.',
-        createdAt: DateTime.now().subtract(const Duration(hours: 8)),
-      ),
-    ],
-  ),
-  SupervisorReport(
-    report: demoInspectorReports[4],
-    dailyStatus: 'Safe',
-    globalStatus: GlobalCheckpointStatus.normal,
-    actionItems: const [],
-    comments: [
-      SupervisorComment(
-        author: 'Supervisor Budi',
-        note: 'Checkpoint stabil, monitor tiap 12 jam.',
-        createdAt: DateTime.now().subtract(const Duration(days: 1)),
-      ),
-    ],
-  ),
-  SupervisorReport(
-    report: demoInspectorReports[5],
-    dailyStatus: 'At-Risk',
-    globalStatus: GlobalCheckpointStatus.underInvestigation,
-    actionItems: [
-      SupervisorActionItem(
-        id: 'WO-4055',
-        title: 'Pembersihan area licin',
-        description: 'Tim housekeeping dan safety signage permanen.',
-        assignee: 'Tim Housekeeping',
-        dueDate: DateTime.now().add(const Duration(days: 2)),
-        priority: ActionPriority.medium,
-        status: ActionStatus.open,
-        updates: const [],
-      ),
-    ],
-    comments: const [],
-  ),
-  SupervisorReport(
-    report: demoInspectorReports[6],
-    dailyStatus: 'Safe',
-    globalStatus: GlobalCheckpointStatus.normal,
-    actionItems: [
-      SupervisorActionItem(
-        id: 'WO-4040',
-        title: 'Review data sensor lereng',
-        description: 'Analisa data sensor untuk memastikan kestabilan pasca hujan.',
-        assignee: 'Tim Geoteknik',
-        dueDate: DateTime.now().add(const Duration(days: 3)),
-        priority: ActionPriority.medium,
-        status: ActionStatus.closed,
-        updates: const [],
-      ),
-    ],
-    comments: const [],
-  ),
-  SupervisorReport(
-    report: demoInspectorReports[7],
-    dailyStatus: 'In-Repair',
-    globalStatus: GlobalCheckpointStatus.underRepair,
-    actionItems: [
-      SupervisorActionItem(
-        id: 'WO-4025',
-        title: 'Audit pekerjaan decking',
-        description: 'Verifikasi QA pekerjaan decking dermaga.',
-        assignee: 'Tim Perbaikan Dermaga',
-        dueDate: DateTime.now().add(const Duration(days: 4)),
-        priority: ActionPriority.high,
-        status: ActionStatus.inProgress,
-        updates: const [],
-      ),
-    ],
-    comments: const [],
-  ),
-];
+class SupervisorActionAssignee {
+  const SupervisorActionAssignee({
+    required this.id,
+    required this.name,
+    this.teamType,
+  });
 
-const supervisorActionAssignees = [
-  'Tim Geoteknik',
-  'Tim Instrumentasi',
-  'Tim Mekanik',
-  'Tim Maintenance',
-  'Tim Operasi',
-  'Tim Safety',
-  'Tim Housekeeping',
-  'Tim Perbaikan Dermaga',
-  'Supervisor Lapangan',
-];
+  final int id;
+  final String name;
+  final String? teamType;
+
+  String get label => teamType == null || teamType!.isEmpty ? name : '$name – $teamType';
+
+  factory SupervisorActionAssignee.fromUser(UserModel user) {
+    return SupervisorActionAssignee(
+      id: user.id,
+      name: user.name,
+      teamType: user.actionTeamType,
+    );
+  }
+}
 
 class SupervisorReportController extends ChangeNotifier {
-  SupervisorReportController() : _reports = List.of(demoSupervisorReports);
+  SupervisorReportController({required this.api});
 
-  List<SupervisorReport> _reports;
-  final List<String> _assignees = List.of(supervisorActionAssignees);
+  final InspeksiTimahApi api;
+
+  List<SupervisorReport> _reports = const [];
+  List<SupervisorActionAssignee> _assignees = const [];
+  bool _isLoading = false;
+  bool _assigneeLoading = false;
+  Object? _error;
 
   List<SupervisorReport> get reports => List.unmodifiable(_reports);
-  List<String> get assignees => List.unmodifiable(_assignees);
+  List<SupervisorActionAssignee> get assignees => List.unmodifiable(_assignees);
+  bool get isLoading => _isLoading;
+  bool get isAssigneeLoading => _assigneeLoading;
+  Object? get error => _error;
 
-  void updateDailyStatus(SupervisorReport target, String newStatus) {
-    _reports = _reports
-        .map(
-          (report) => report.report.id == target.report.id
-              ? report.copyWith(dailyStatus: newStatus)
-              : report,
-        )
-        .toList();
+  Future<void> refreshReports() async {
+    _isLoading = true;
+    _error = null;
     notifyListeners();
+    try {
+      final reportResponse =
+          await api.listInspectionReports(filters: {'per_page': 50, 'order': 'desc'});
+      final actionMap = <int, List<ActionTaskModel>>{};
+      for (final model in reportResponse.data) {
+        final actionResponse = await api.listActionTasks(filters: {
+          'per_page': 50,
+          'inspection_report_id': model.id,
+        });
+        actionMap[model.id] = actionResponse.data;
+      }
+      _reports = reportResponse.data
+          .map(
+            (model) => SupervisorReport.fromModel(
+              model: model,
+              actions: actionMap[model.id] ?? const [],
+            ),
+          )
+          .toList();
+    } catch (error) {
+      _error = error;
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
   }
 
-  void updateGlobalStatus(SupervisorReport target, GlobalCheckpointStatus status) {
-    _reports = _reports
-        .map(
-          (report) => report.report.id == target.report.id
-              ? report.copyWith(globalStatus: status)
-              : report,
-        )
-        .toList();
+  Future<void> refreshAssignees() async {
+    if (_assigneeLoading) return;
+    _assigneeLoading = true;
     notifyListeners();
+    try {
+      final response = await api.listUsers(filters: {'per_page': 200, 'role_id': 4});
+      _assignees = response.data.map(SupervisorActionAssignee.fromUser).toList();
+    } catch (_) {
+      // keep previous values
+    } finally {
+      _assigneeLoading = false;
+      notifyListeners();
+    }
   }
 
-  void addComment(SupervisorReport target, SupervisorComment comment) {
-    _reports = _reports
-        .map(
-          (report) => report.report.id == target.report.id
-              ? report.copyWith(comments: [...report.comments, comment])
-              : report,
-        )
-        .toList();
-    notifyListeners();
+  Future<void> submitReview({
+    required SupervisorReport report,
+    required String decision,
+    String? notes,
+  }) async {
+    await api.createSupervisorReview({
+      'inspection_report_id': report.model.id,
+      'decision': decision,
+      if (notes != null && notes.isNotEmpty) 'notes': notes,
+    });
+    await refreshReports();
   }
 
-  void addAction(SupervisorReport target, SupervisorActionItem action) {
-    _reports = _reports
-        .map(
-          (report) => report.report.id == target.report.id
-              ? report.copyWith(actionItems: [...report.actionItems, action])
-              : report,
-        )
-        .toList();
-    notifyListeners();
+  Future<SupervisorActionItem?> createAction({
+    required SupervisorReport report,
+    required String title,
+    required String description,
+    required ActionPriority priority,
+    required DateTime dueDate,
+    SupervisorActionAssignee? assignee,
+  }) async {
+    final payload = <String, dynamic>{
+      'inspection_report_id': report.model.id,
+      'area_id': report.model.areaId,
+      'instructions': _composeInstructions(title, description),
+      'priority': _priorityToString(priority),
+      'due_date': _dateOnly(dueDate),
+    };
+    if (assignee != null) {
+      payload['assigned_to'] = assignee.id;
+    }
+    final created = await api.createActionTask(payload);
+    await refreshReports();
+    return SupervisorActionItem.fromModel(created);
   }
 
-  void updateAction({
-    required SupervisorReport target,
-    required SupervisorActionItem updated,
-  }) {
-    _reports = _reports
-        .map(
-          (report) => report.report.id == target.report.id
-              ? report.copyWith(
-                  actionItems: report.actionItems
-                      .map((action) => action.id == updated.id ? updated : action)
-                      .toList(),
-                )
-              : report,
-        )
-        .toList();
-    notifyListeners();
+  Future<void> deleteAction({
+    required int actionTaskId,
+  }) async {
+    await api.deleteActionTask(actionTaskId);
+    await refreshReports();
   }
 
-  void removeAction({
-    required SupervisorReport target,
-    required SupervisorActionItem action,
-  }) {
-    _reports = _reports
-        .map(
-          (report) => report.report.id == target.report.id
-              ? report.copyWith(
-                  actionItems:
-                      report.actionItems.where((item) => item.id != action.id).toList(),
-                )
-              : report,
-        )
-        .toList();
-    notifyListeners();
+  SupervisorReport? findByReportId(String id) {
+    try {
+      return _reports.firstWhere((report) => report.report.id == id);
+    } catch (_) {
+      return null;
+    }
   }
+}
+
+String _composeInstructions(String title, String description) {
+  final buffer = StringBuffer(title.trim());
+  final detail = description.trim();
+  if (detail.isNotEmpty) {
+    buffer.writeln('\n');
+    buffer.writeln(detail);
+  }
+  return buffer.toString();
+}
+
+String _dateOnly(DateTime date) {
+  final normalized = DateTime(date.year, date.month, date.day);
+  final month = normalized.month.toString().padLeft(2, '0');
+  final day = normalized.day.toString().padLeft(2, '0');
+  return '${normalized.year}-$month-$day';
+}
+
+ActionPriority _priorityFromString(String value) {
+  switch (value) {
+    case 'high':
+      return ActionPriority.high;
+    case 'low':
+      return ActionPriority.low;
+    default:
+      return ActionPriority.medium;
+  }
+}
+
+String _priorityToString(ActionPriority priority) {
+  switch (priority) {
+    case ActionPriority.high:
+      return 'high';
+    case ActionPriority.medium:
+      return 'medium';
+    case ActionPriority.low:
+      return 'low';
+  }
+}
+
+ActionStatus _statusFromString(String value) {
+  switch (value) {
+    case 'pending':
+      return ActionStatus.open;
+    case 'in_progress':
+      return ActionStatus.inProgress;
+    case 'waiting_verification':
+      return ActionStatus.waitingVerification;
+    case 'completed':
+      return ActionStatus.completed;
+    case 'verified':
+      return ActionStatus.verified;
+    case 'closed':
+      return ActionStatus.closed;
+    default:
+      return ActionStatus.open;
+  }
+}
+
+GlobalCheckpointStatus _globalFromDecision(String? decision) {
+  switch (decision) {
+    case 'approved':
+      return GlobalCheckpointStatus.normal;
+    case 'needs_action':
+      return GlobalCheckpointStatus.underInvestigation;
+    case 'auto_verified':
+      return GlobalCheckpointStatus.underRepair;
+    case 'rejected':
+      return GlobalCheckpointStatus.closed;
+    default:
+      return GlobalCheckpointStatus.underInvestigation;
+  }
+}
+
+(String, String) _splitInstructions(String instructions) {
+  final trimmed = instructions.trim();
+  if (trimmed.isEmpty) return ('Action Task', '-');
+  final separatorIndex = trimmed.indexOf('\n');
+  if (separatorIndex == -1) {
+    return (trimmed, trimmed);
+  }
+  final title = trimmed.substring(0, separatorIndex).trim();
+  final body = trimmed.substring(separatorIndex).trim();
+  return (title.isEmpty ? 'Action Task' : title, body.isEmpty ? trimmed : body);
 }

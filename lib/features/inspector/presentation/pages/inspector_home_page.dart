@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_strings.dart';
+import '../../../../core/di/app_dependencies.dart';
 import '../../application/inspector_task.dart';
 import '../widgets/task_card.dart';
 import 'inspector_profile_page.dart';
@@ -16,76 +17,152 @@ class InspectorHomePage extends StatefulWidget {
 
 class _InspectorHomePageState extends State<InspectorHomePage> {
   int _currentIndex = 0;
+  late Future<List<InspectorTask>> _tasksFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    _tasksFuture = _fetchTasks();
+  }
+
+  Future<List<InspectorTask>> _fetchTasks() async {
+    final response = await AppDependencies.api.listInspectorAssignments(
+      filters: {'per_page': 50, 'active': true},
+    );
+    if (response.data.isEmpty) return const [];
+    return response.data.map(InspectorTask.fromAssignment).toList();
+  }
+
+  Future<void> _refreshTasks() async {
+    setState(() {
+      _tasksFuture = _fetchTasks();
+    });
+    await _tasksFuture;
+  }
 
   Widget _buildHomeContent(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-      child: CustomScrollView(
-        slivers: [
-          SliverToBoxAdapter(
-            child: Container(
-              padding: const EdgeInsets.all(18),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(24),
-              ),
-              child: Row(
+      child: FutureBuilder<List<InspectorTask>>(
+        future: _tasksFuture,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Center(child: CircularProgressIndicator());
+          }
+
+          if (snapshot.hasError) {
+            return Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  Container(
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: AppColors.primaryBlue.withOpacity(0.1),
-                      borderRadius: BorderRadius.circular(18),
-                    ),
-                    child: const Icon(Icons.assignment_turned_in, color: AppColors.primaryBlue),
+                  const Icon(Icons.error_outline, color: Colors.redAccent),
+                  const SizedBox(height: 12),
+                  Text(
+                    'Gagal memuat tugas inspeksi',
+                    style: Theme.of(context).textTheme.titleMedium,
                   ),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                  const SizedBox(height: 8),
+                  Text(
+                    snapshot.error.toString(),
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                  const SizedBox(height: 12),
+                  FilledButton(
+                    onPressed: _refreshTasks,
+                    child: const Text('Coba lagi'),
+                  ),
+                ],
+              ),
+            );
+          }
+
+          final tasks = snapshot.data ?? const [];
+
+          if (tasks.isEmpty) {
+            return RefreshIndicator(
+              onRefresh: _refreshTasks,
+              child: ListView(
+                children: const [
+                  SizedBox(height: 120),
+                  Center(child: Text('Belum ada penugasan aktif.')),
+                ],
+              ),
+            );
+          }
+
+          final inspectedCount = tasks.where((task) => task.isInspected).length;
+
+          return RefreshIndicator(
+            onRefresh: _refreshTasks,
+            child: CustomScrollView(
+              slivers: [
+                SliverToBoxAdapter(
+                  child: Container(
+                    padding: const EdgeInsets.all(18),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(24),
+                    ),
+                    child: Row(
                       children: [
-                        Text(
-                          '${demoInspectorTasks.where((task) => task.isInspected).length} dari ${demoInspectorTasks.length} ${AppStrings.inspectorTaskProgress}',
-                          style: Theme.of(context).textTheme.titleMedium,
+                        Container(
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            color: AppColors.primaryBlue.withOpacity(0.1),
+                            borderRadius: BorderRadius.circular(18),
+                          ),
+                          child:
+                              const Icon(Icons.assignment_turned_in, color: AppColors.primaryBlue),
                         ),
-                        const SizedBox(height: 6),
-                        Text(
-                          AppStrings.inspectorTaskReminder,
-                          style: Theme.of(context)
-                              .textTheme
-                              .bodyMedium
-                              ?.copyWith(color: AppColors.slate),
+                        const SizedBox(width: 16),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                '$inspectedCount dari ${tasks.length} ${AppStrings.inspectorTaskProgress}',
+                                style: Theme.of(context).textTheme.titleMedium,
+                              ),
+                              const SizedBox(height: 6),
+                              Text(
+                                AppStrings.inspectorTaskReminder,
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .bodyMedium
+                                    ?.copyWith(color: AppColors.slate),
+                              ),
+                            ],
+                          ),
                         ),
                       ],
                     ),
                   ),
-                ],
-              ),
+                ),
+                const SliverToBoxAdapter(child: SizedBox(height: 24)),
+                SliverToBoxAdapter(
+                  child: Text(
+                    AppStrings.inspectorTaskListTitle,
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                ),
+                const SliverToBoxAdapter(child: SizedBox(height: 12)),
+                SliverList.separated(
+                  itemBuilder: (context, index) {
+                    final task = tasks[index];
+                    return InspectorTaskCard(
+                      task: task,
+                      onReportSubmitted: _refreshTasks,
+                    );
+                  },
+                  separatorBuilder: (_, __) => const SizedBox(height: 14),
+                  itemCount: tasks.length,
+                ),
+                const SliverToBoxAdapter(child: SizedBox(height: 20)),
+              ],
             ),
-          ),
-          const SliverToBoxAdapter(child: SizedBox(height: 24)),
-          SliverToBoxAdapter(
-            child: Text(
-              AppStrings.inspectorTaskListTitle,
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-          ),
-          const SliverToBoxAdapter(child: SizedBox(height: 12)),
-          SliverList(
-            delegate: SliverChildBuilderDelegate(
-              (context, index) {
-                if (index.isOdd) {
-                  return const SizedBox(height: 14);
-                }
-                final taskIndex = index ~/ 2;
-                final task = demoInspectorTasks[taskIndex];
-                return InspectorTaskCard(task: task);
-              },
-              childCount: demoInspectorTasks.isEmpty ? 0 : demoInspectorTasks.length * 2 - 1,
-            ),
-          ),
-          const SliverToBoxAdapter(child: SizedBox(height: 20)),
-        ],
+          );
+        },
       ),
     );
   }

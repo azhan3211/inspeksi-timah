@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/di/app_dependencies.dart';
 import '../../../auth/presentation/pages/login_page.dart';
 
 class InspectorProfilePage extends StatelessWidget {
@@ -33,10 +34,17 @@ class InspectorProfilePage extends StatelessWidget {
 
     if (shouldLogout != true) return;
 
-    navigator.pushAndRemoveUntil(
-      MaterialPageRoute(builder: (_) => const LoginPage()),
-      (_) => false,
-    );
+    try {
+      await AppDependencies.api.logout();
+    } catch (_) {
+      // Ignore API errors during client-side logout.
+    } finally {
+      await AppDependencies.tokenStorage.clear();
+      navigator.pushAndRemoveUntil(
+        MaterialPageRoute(builder: (_) => const LoginPage()),
+        (_) => false,
+      );
+    }
   }
 
   @override

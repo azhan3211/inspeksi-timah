@@ -17,6 +17,20 @@ class InspectorReportDetailPage extends StatelessWidget {
     return '$day/$month/$year $hour:$minute';
   }
 
+  String _formatDateOnly(DateTime date) {
+    final day = date.day.toString().padLeft(2, '0');
+    final month = date.month.toString().padLeft(2, '0');
+    final year = date.year.toString();
+    return '$day/$month/$year';
+  }
+
+  bool _hasVerification(InspectorReport report) {
+    return report.verificationDecision != null ||
+        report.supervisorDecision != null ||
+        (report.supervisorNotes != null && report.supervisorNotes!.isNotEmpty) ||
+        report.autoVerifiedAt != null;
+  }
+
   @override
   Widget build(BuildContext context) {
     final formattedDate = '${_formatDate(report.reportedAt)} WIB';
@@ -82,6 +96,47 @@ class InspectorReportDetailPage extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 20),
+          if (_hasVerification(report))
+            _DetailSection(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const _SectionTitle(title: 'Verification & Review'),
+                  const SizedBox(height: 12),
+                  if (report.verificationLabel != null)
+                    _StatusChip(
+                      label: () {
+                        final source = report.verificationSource?.trim();
+                        return (source == null || source.isEmpty)
+                            ? report.verificationLabel!
+                            : '${report.verificationLabel!} • $source';
+                      }(),
+                      background: Color(report.verificationColor ?? 0xFF95A5A6).withOpacity(0.12),
+                      foreground: Color(report.verificationColor ?? 0xFF95A5A6),
+                    ),
+                  if (report.autoVerifiedAt != null) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      'Auto verified at ${_formatDate(report.autoVerifiedAt!)} WIB',
+                      style: Theme.of(context)
+                          .textTheme
+                          .bodySmall
+                          ?.copyWith(color: AppColors.slate),
+                    ),
+                  ],
+                  if (report.supervisorDecisionLabel != null ||
+                      report.supervisorNotes != null) ...[
+                    const SizedBox(height: 16),
+                    _ReviewCard(
+                      report: report,
+                      formatDate: _formatDate,
+                      formatDateOnly: _formatDateOnly,
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          if (_hasVerification(report)) const SizedBox(height: 20),
           _DetailSection(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -314,6 +369,95 @@ class _InfoRow extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _ReviewCard extends StatelessWidget {
+  const _ReviewCard({
+    required this.report,
+    required this.formatDate,
+    required this.formatDateOnly,
+  });
+
+  final InspectorReport report;
+  final String Function(DateTime) formatDate;
+  final String Function(DateTime) formatDateOnly;
+
+  @override
+  Widget build(BuildContext context) {
+    final reviewer = report.supervisorName ?? 'Supervisor';
+    final reviewedAt = report.supervisorReviewedAt;
+    final notes = report.supervisorNotes;
+    final decisionLabel = report.supervisorDecisionLabel ?? report.verificationLabel;
+    final color = report.supervisorDecisionColor ?? report.verificationColor ?? 0xFF95A5A6;
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF5F8FF),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: Color(color).withOpacity(0.4)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: Color(color).withOpacity(0.15),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(Icons.verified_user, color: Color(color)),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      decisionLabel ?? 'Reviewed',
+                      style: Theme.of(context)
+                          .textTheme
+                          .titleMedium
+                          ?.copyWith(color: Color(color)),
+                    ),
+                    Text(
+                      'By $reviewer${reviewedAt != null ? ' • ${formatDateOnly(reviewedAt)}' : ''}',
+                      style: Theme.of(context)
+                          .textTheme
+                          .bodySmall
+                          ?.copyWith(color: AppColors.slate),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          if (notes != null && notes.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Text(
+              notes,
+              style: Theme.of(context)
+                  .textTheme
+                  .bodyMedium
+                  ?.copyWith(color: AppColors.midnightBlue),
+            ),
+          ],
+          if (reviewedAt != null) ...[
+            const SizedBox(height: 8),
+            Text(
+              'Reviewed at ${formatDate(reviewedAt)} WIB',
+              style: Theme.of(context)
+                  .textTheme
+                  .bodySmall
+                  ?.copyWith(color: AppColors.slate),
+            ),
+          ],
+        ],
+      ),
     );
   }
 }

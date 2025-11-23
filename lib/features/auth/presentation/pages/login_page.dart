@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/constants/app_strings.dart';
+import '../../../../core/di/app_dependencies.dart';
 import '../../application/login_notifier.dart';
 import '../widgets/login_form.dart';
 
@@ -17,7 +18,7 @@ class _LoginPageState extends State<LoginPage> {
   @override
   void initState() {
     super.initState();
-    _notifier = LoginNotifier();
+    _notifier = LoginNotifier(AppDependencies.api);
   }
 
   @override

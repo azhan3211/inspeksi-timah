@@ -1,3 +1,5 @@
+import '../../../core/api/models/inspection_report_model.dart';
+
 class InspectorReport {
   const InspectorReport({
     required this.id,
@@ -13,6 +15,13 @@ class InspectorReport {
     required this.locationDetail,
     required this.shift,
     required this.photoUrls,
+    this.verificationDecision,
+    this.verificationSource,
+    this.autoVerifiedAt,
+    this.supervisorDecision,
+    this.supervisorNotes,
+    this.supervisorReviewedAt,
+    this.supervisorName,
   });
 
   final String id;
@@ -28,9 +37,111 @@ class InspectorReport {
   final String locationDetail;
   final String shift;
   final List<String> photoUrls;
+  final String? verificationDecision;
+  final String? verificationSource;
+  final DateTime? autoVerifiedAt;
+  final String? supervisorDecision;
+  final String? supervisorNotes;
+  final DateTime? supervisorReviewedAt;
+  final String? supervisorName;
 
   String get hazardLabel =>
       (customCategory != null && customCategory!.isNotEmpty) ? customCategory! : hazardCategory;
+
+  String? get verificationLabel =>
+      verificationDecision == null ? null : _mapDecisionLabel(verificationDecision!);
+
+  int? get verificationColor =>
+      verificationDecision == null ? null : _mapDecisionColor(verificationDecision!);
+
+  String? get supervisorDecisionLabel =>
+      supervisorDecision == null ? null : _mapDecisionLabel(supervisorDecision!);
+
+  int? get supervisorDecisionColor =>
+      supervisorDecision == null ? null : _mapDecisionColor(supervisorDecision!);
+
+  factory InspectorReport.fromModel(InspectionReportModel model) {
+    final area = model.area;
+    final inspector = model.inspector;
+    final statusLabel = switch (model.status) {
+      'safe' => 'Safe',
+      'dangerous' => 'Dangerous',
+      'at_risk' => 'At Risk',
+      _ => model.status,
+    };
+    final statusColor = switch (model.status) {
+      'safe' => 0xFF2ECC71,
+      'dangerous' => 0xFFE74C3C,
+      'at_risk' => 0xFFF5A623,
+      _ => 0xFF3498DB,
+    };
+
+    return InspectorReport(
+      id: model.id.toString(),
+      title: area?.name ?? 'Area #${model.areaId}',
+      location: area?.code ?? '-',
+      inspectorName: inspector?.name ?? 'Inspector',
+      statusLabel: statusLabel,
+      statusColor: statusColor,
+      reportedAt: model.submittedAt ?? model.reportDate,
+      hazardCategory: statusLabel,
+      description: model.comment ?? '-',
+      locationDetail: _stringFromDynamic(area?.metadata?['gps']) ?? area?.description ?? '-',
+      shift: model.assignment?.frequency ?? 'N/A',
+      photoUrls: const [],
+      verificationDecision: model.verificationDecision,
+      verificationSource: model.verificationSource,
+      autoVerifiedAt: model.autoVerifiedAt,
+      supervisorDecision: model.supervisorReview?.decision,
+      supervisorNotes: model.supervisorReview?.notes,
+      supervisorReviewedAt: model.supervisorReview?.reviewedAt,
+      supervisorName: model.supervisorReview?.supervisor?.name,
+    );
+  }
+}
+
+String _mapDecisionLabel(String decision) {
+  switch (decision) {
+    case 'approved':
+    case 'accept':
+      return 'Approved';
+    case 'rejected':
+    case 'reject':
+      return 'Rejected';
+    case 'needs_action':
+      return 'Needs Action';
+    case 'auto_verified':
+      return 'Auto-Verified';
+    default:
+      final normalized = decision.replaceAll('_', ' ');
+      return normalized.isEmpty
+          ? 'Unknown'
+          : '${normalized[0].toUpperCase()}${normalized.substring(1)}';
+  }
+}
+
+int _mapDecisionColor(String decision) {
+  switch (decision) {
+    case 'approved':
+    case 'accept':
+      return 0xFF2ECC71;
+    case 'rejected':
+    case 'reject':
+      return 0xFFE74C3C;
+    case 'needs_action':
+      return 0xFFF5A623;
+    case 'auto_verified':
+      return 0xFF3498DB;
+    default:
+      return 0xFF95A5A6;
+  }
+}
+
+String? _stringFromDynamic(dynamic value) {
+  if (value == null) return null;
+  final stringValue = value.toString().trim();
+  if (stringValue.isEmpty || stringValue == 'null') return null;
+  return stringValue;
 }
 
 final demoInspectorReports = [

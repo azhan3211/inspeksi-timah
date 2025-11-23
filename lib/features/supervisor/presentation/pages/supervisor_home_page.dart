@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/constants/app_colors.dart';
 import '../../../auth/presentation/pages/login_page.dart';
+import '../../../../core/di/app_dependencies.dart';
 import '../../../inspector/presentation/pages/inspector_report_detail_page.dart';
 import '../../application/supervisor_report.dart';
-import 'supervisor_action_detail_page.dart';
 import 'supervisor_report_detail_page.dart';
 
 const EdgeInsets _buttonPadding = EdgeInsets.symmetric(horizontal: 16, vertical: 12);
@@ -26,8 +26,16 @@ class SupervisorHomePage extends StatefulWidget {
 }
 
 class _SupervisorHomePageState extends State<SupervisorHomePage> {
-  final SupervisorReportController _controller = SupervisorReportController();
+  late final SupervisorReportController _controller;
   int _currentIndex = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = SupervisorReportController(api: AppDependencies.api);
+    _controller.refreshReports();
+    _controller.refreshAssignees();
+  }
 
   @override
   void dispose() {
@@ -78,7 +86,22 @@ class _SupervisorHomePageState extends State<SupervisorHomePage> {
       body: SafeArea(
         child: AnimatedBuilder(
           animation: _controller,
-          builder: (context, _) => _buildBody(_controller.reports),
+          builder: (context, _) {
+            if (_controller.isLoading && _controller.reports.isEmpty) {
+              return const Center(child: CircularProgressIndicator());
+            }
+            if (_controller.error != null && _controller.reports.isEmpty) {
+              return _SupervisorErrorState(
+                error: _controller.error.toString(),
+                onRetry: _controller.refreshReports,
+              );
+            }
+            final content = _buildBody(_controller.reports);
+            return RefreshIndicator(
+              onRefresh: _controller.refreshReports,
+              child: content,
+            );
+          },
         ),
       ),
       bottomNavigationBar: NavigationBar(
@@ -200,6 +223,49 @@ class _SupervisorHomeTab extends StatelessWidget {
   }
 }
 
+class _SupervisorErrorState extends StatelessWidget {
+  const _SupervisorErrorState({required this.error, required this.onRetry});
+
+  final String error;
+  final Future<void> Function() onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.error_outline, size: 48, color: AppColors.dangerRed),
+            const SizedBox(height: 12),
+            Text(
+              'Gagal memuat data supervisor',
+              style: Theme.of(context).textTheme.titleMedium,
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 8),
+            Text(
+              error,
+              style: Theme.of(context)
+                  .textTheme
+                  .bodySmall
+                  ?.copyWith(color: AppColors.slate),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 16),
+            FilledButton(
+              onPressed: onRetry,
+              style: FilledButton.styleFrom(padding: _buttonPadding),
+              child: const Text('Muat ulang'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _SupervisedReportHeader extends StatelessWidget {
   const _SupervisedReportHeader({required this.report});
 
@@ -233,7 +299,8 @@ class _SupervisedReportHeader extends StatelessWidget {
           runSpacing: 10,
           children: [
             _DailyStatusChip(status: report.dailyStatus),
-            _GlobalStatusBadge(status: report.globalStatus),
+            if (report.globalStatus != GlobalCheckpointStatus.normal)
+              _GlobalStatusBadge(status: report.globalStatus),
           ],
         ),
         const SizedBox(height: 12),
@@ -291,8 +358,8 @@ class _SupervisorReportCard extends StatelessWidget {
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _SupervisedReportHeader(report: report),
+            children: [
+              _SupervisedReportHeader(report: report),
           const SizedBox(height: 16),
           if (photo != null)
             ClipRRect(
@@ -712,7 +779,8 @@ class _ReportHistoryCard extends StatelessWidget {
                     ?.copyWith(color: AppColors.slate, fontWeight: FontWeight.w600),
               ),
               const Spacer(),
-              _GlobalStatusBadge(status: report.globalStatus),
+              if (report.globalStatus != GlobalCheckpointStatus.normal)
+                _GlobalStatusBadge(status: report.globalStatus),
             ],
           ),
           const SizedBox(height: 10),
@@ -857,10 +925,10 @@ class _ActionBoardTabState extends State<_ActionBoardTab> {
           const _EmptyState(message: 'Tidak ada action item pada status ini.')
         else
           ...filtered.map(
-            (context) => Padding(
+            (actionCtx) => Padding(
               padding: const EdgeInsets.only(bottom: 16),
               child: _ActionListTile(
-                context: context,
+                context: actionCtx,
                 controller: widget.controller,
               ),
             ),
@@ -892,8 +960,6 @@ class _ActionListTile extends StatelessWidget {
 
   Color _priorityColor(ActionPriority priority) {
     switch (priority) {
-      case ActionPriority.critical:
-        return AppColors.dangerRed;
       case ActionPriority.high:
         return AppColors.safetyAmber;
       case ActionPriority.medium:
@@ -916,17 +982,15 @@ class _ActionListTile extends StatelessWidget {
     final color = _priorityColor(action.priority);
     return InkWell(
       borderRadius: BorderRadius.circular(22),
-      onTap: () {
-        Navigator.of(contextWidget).push(
-          MaterialPageRoute(
-            builder: (_) => SupervisorActionDetailPage(
-              report: report,
-              action: action,
-              controller: controller,
-            ),
-          ),
-        );
-      },
+      onTap: () => showModalBottomSheet<void>(
+        context: contextWidget,
+        isScrollControlled: true,
+        builder: (_) => ActionDetailSheet(
+          report: context.report,
+          action: action,
+          controller: controller,
+        ),
+      ),
       child: Container(
         padding: const EdgeInsets.all(18),
         decoration: BoxDecoration(
@@ -962,7 +1026,8 @@ class _ActionListTile extends StatelessWidget {
                     ],
                   ),
                 ),
-                _GlobalStatusBadge(status: report.globalStatus),
+                if (report.globalStatus != GlobalCheckpointStatus.normal)
+                  _GlobalStatusBadge(status: report.globalStatus),
               ],
             ),
             const SizedBox(height: 12),
@@ -1030,7 +1095,14 @@ class _SupervisorProfileTab extends StatelessWidget {
         ],
       ),
     );
-    if (shouldLogout == true) {
+    if (shouldLogout != true) return;
+
+    try {
+      await AppDependencies.api.logout();
+    } catch (_) {
+      // Ignore failures; we'll still clear the local session.
+    } finally {
+      await AppDependencies.tokenStorage.clear();
       navigator.pushAndRemoveUntil(
         MaterialPageRoute(builder: (_) => const LoginPage()),
         (route) => false,

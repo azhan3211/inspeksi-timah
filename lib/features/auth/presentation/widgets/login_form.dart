@@ -19,7 +19,7 @@ class LoginForm extends StatefulWidget {
 }
 
 class _LoginFormState extends State<LoginForm> {
-  late final TextEditingController _usernameController;
+  late final TextEditingController _emailController;
   late final TextEditingController _passwordController;
   final _formKey = GlobalKey<FormState>();
   bool _rememberDevice = true;
@@ -27,13 +27,13 @@ class _LoginFormState extends State<LoginForm> {
   @override
   void initState() {
     super.initState();
-    _usernameController = TextEditingController();
+    _emailController = TextEditingController();
     _passwordController = TextEditingController();
   }
 
   @override
   void dispose() {
-    _usernameController.dispose();
+    _emailController.dispose();
     _passwordController.dispose();
     super.dispose();
   }
@@ -43,7 +43,7 @@ class _LoginFormState extends State<LoginForm> {
     if (form == null || !form.validate()) return;
 
     await widget.notifier.signIn(
-      username: _usernameController.text.trim(),
+      email: _emailController.text.trim(),
       password: _passwordController.text.trim(),
     );
 
@@ -56,8 +56,10 @@ class _LoginFormState extends State<LoginForm> {
       return;
     }
 
-    final username = _usernameController.text.trim();
-    final isSupervisor = username.toLowerCase().contains('supervisor');
+    final session = state.session;
+    final roleSlug = session?.user.role?.slug?.toLowerCase().trim();
+    final roleId = session?.user.roleId;
+    final isSupervisor = roleSlug == 'supervisor' || roleSlug == 'admin' || roleId == 2;
 
     Navigator.of(context).pushReplacement(
       MaterialPageRoute(
@@ -78,7 +80,7 @@ class _LoginFormState extends State<LoginForm> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               TextFormField(
-                controller: _usernameController,
+                controller: _emailController,
                 decoration: const InputDecoration(
                   labelText: AppStrings.loginUsernameHint,
                 ),
